@@ -811,20 +811,28 @@ function doRestore(data){
 }
 
 async function autoBackupCheck(){
+  // Backup automatik JAVOR: nëse kanë kaluar >= 7 ditë nga backup-i i fundit (ose s'ka asnjë),
+  // shkarkohet automatikisht një skedar JSON kur hapet aplikacioni.
   const last = localStorage.getItem('tp_last_backup')||'';
-  const now = new Date();
-  const firstOfMonth = now.getDate()===1;
-  const thisMonth = now.toISOString().slice(0,7);
-  const lastMonth = last.slice(0,7);
-  if(firstOfMonth && lastMonth !== thisMonth){
-    console.log('Auto-backup çdo fillim muaji...');
-    await doBackup(true);
-    const notif = document.createElement('div');
-    notif.innerHTML = '💾 Auto-backup i muajit u krye! <span onclick="this.parentNode.remove()" style="cursor:pointer;float:right">×</span>';
-    notif.style.cssText = 'position:fixed;bottom:1rem;right:1rem;background:#f0fdf4;border:1px solid #bbf7d0;color:#16a34a;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.1)';
-    document.body.appendChild(notif);
-    setTimeout(()=>notif.remove(), 6000);
+  const msDite = 24*60*60*1000;
+  let ditePaslastit = Infinity;
+  if(last){
+    const t = new Date(last+'T00:00:00').getTime();
+    if(!isNaN(t)) ditePaslastit = Math.floor((Date.now()-t)/msDite);
   }
+  if(ditePaslastit < 7) return;
+
+  // Mos shkarko backup bosh (p.sh. kur Supabase është poshtë dhe s'ka të dhëna lokale)
+  const ka = (products&&products.length)||(shitjet&&shitjet.length)||(blerjet&&blerjet.length);
+  if(!ka){ console.warn('Auto-backup u anashkalua: nuk ka të dhëna.'); return; }
+
+  console.log('Auto-backup javor...');
+  await doBackup(true);
+  const notif = document.createElement('div');
+  notif.innerHTML = '💾 Backup-i javor u shkarkua automatikisht! Ruaje skedarin diku të sigurt. <span onclick="this.parentNode.remove()" style="cursor:pointer;float:right;margin-left:10px">×</span>';
+  notif.style.cssText = 'position:fixed;bottom:1rem;right:1rem;background:#f0fdf4;border:1px solid #bbf7d0;color:#16a34a;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.1);max-width:340px';
+  document.body.appendChild(notif);
+  setTimeout(()=>notif.remove(), 8000);
 }
 function getAlbanianDate() {
   const months = ["janar", "shkurt", "mars", "prill", "maj", "qershor", "korrik", "gusht", "shtator", "tetor", "nëntor", "dhjetor"];
@@ -1017,4 +1025,3 @@ async function _checkAppVersion(){
 }
 _checkAppVersion();
 setInterval(_checkAppVersion, 60000);
-
