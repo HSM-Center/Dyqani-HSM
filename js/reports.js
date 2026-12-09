@@ -1031,64 +1031,37 @@ function printFature(){
   win.document.close();
 }
 
-// ===== POS80: zgjedhja Fiskal / Jo fiskal para printimit =====
+// ===== POS80: zgjedhja Fiskal / Jo fiskal =====
 function printPOS80(){
-  const d=currentFatureData;
-  if(!d) return;
+  if(!currentFatureData) return;
   const old=document.getElementById('pos-choose-modal'); if(old) old.remove();
-  const m=(typeof faturatMeta!=='undefined'&&faturatMeta[d.fat])||{};
   const ov=document.createElement('div');
   ov.id='pos-choose-modal';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
   ov.innerHTML=`
-    <div style="background:#fff;color:#0f172a;border-radius:14px;padding:20px;width:100%;max-width:380px;font-family:Inter,Arial,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-      <div style="font-size:16px;font-weight:800;margin-bottom:12px">🖨️ Printo POS 80mm</div>
-      <label style="display:flex;gap:8px;align-items:center;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
-        <input type="radio" name="pos-mode" value="jo" checked> <span><b>Jo fiskal</b> — version i thjeshtë</span>
-      </label>
-      <label style="display:flex;gap:8px;align-items:center;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;cursor:pointer">
-        <input type="radio" name="pos-mode" value="po"> <span><b>Fiskal</b> — me NSLF, NIVF dhe QR fiskal</span>
-      </label>
-      <div id="pos-fiscal-fields" style="display:none;margin:10px 0">
-        <div style="font-size:12px;font-weight:600;margin:6px 0 2px">NSLF</div>
-        <input id="pos-nslf" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px" value="${(m.nslf||'').replace(/"/g,'&quot;')}">
-        <div style="font-size:12px;font-weight:600;margin:6px 0 2px">NIVF</div>
-        <input id="pos-nivf" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px" value="${(m.nivf||'').replace(/"/g,'&quot;')}">
-        <div style="font-size:12px;font-weight:600;margin:6px 0 2px">Linku i verifikimit për QR (opsional)</div>
-        <input id="pos-qrlink" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px" value="${(m.qrlink||'').replace(/"/g,'&quot;')}">
-        <div style="font-size:11px;color:#64748b;margin-top:6px">Kopjoji nga sistemi fiskal (p.sh. devPOS) për këtë faturë.</div>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
-        <button id="pos-cancel" style="padding:9px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer">Anulo</button>
-        <button id="pos-go" style="padding:9px 16px;border:0;background:#2563eb;color:#fff;border-radius:8px;font-weight:700;cursor:pointer">Printo</button>
-      </div>
+    <div style="background:#fff;color:#0f172a;border-radius:14px;padding:20px;width:100%;max-width:320px;font-family:Inter,Arial,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center">
+      <div style="font-size:16px;font-weight:800;margin-bottom:14px">🖨️ Printo POS 80mm</div>
+      <button id="pos-jofiskal" style="width:100%;padding:12px;margin-bottom:8px;border:0;background:#2563eb;color:#fff;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Jo fiskal</button>
+      <button id="pos-fiskal" style="width:100%;padding:12px;margin-bottom:8px;border:0;background:#16a34a;color:#fff;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Fiskal</button>
+      <button id="pos-cancel" style="width:100%;padding:9px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer">Anulo</button>
     </div>`;
   document.body.appendChild(ov);
-  const fields=ov.querySelector('#pos-fiscal-fields');
-  ov.querySelectorAll('input[name="pos-mode"]').forEach(r=>r.addEventListener('change',()=>{
-    fields.style.display=ov.querySelector('input[name="pos-mode"]:checked').value==='po'?'block':'none';
-  }));
-  ov.querySelector('#pos-cancel').onclick=()=>ov.remove();
   ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
-  ov.querySelector('#pos-go').onclick=()=>{
-    const fiscal=ov.querySelector('input[name="pos-mode"]:checked').value==='po';
-    const fo={nslf:ov.querySelector('#pos-nslf').value.trim(),nivf:ov.querySelector('#pos-nivf').value.trim(),qrlink:ov.querySelector('#pos-qrlink').value.trim()};
-    if(fiscal){
-      if(!fo.nslf||!fo.nivf){alert('Për faturë fiskale plotëso NSLF dhe NIVF.');return;}
-      if(typeof faturatMeta!=='undefined'){
-        if(!faturatMeta[d.fat]) faturatMeta[d.fat]={};
-        Object.assign(faturatMeta[d.fat],fo);
-        try{save();}catch(e){}
-      }
-    }
-    ov.remove();
-    printPOS80Do(fiscal,fo);
-  };
+  ov.querySelector('#pos-cancel').onclick=()=>ov.remove();
+  ov.querySelector('#pos-jofiskal').onclick=()=>{ov.remove();printPOS80JoFiskal();};
+  ov.querySelector('#pos-fiskal').onclick=()=>{ov.remove();printPOS80Fiskal();};
 }
 
-function printPOS80Do(fiscal,fo){
+// ===== FISKAL: KJO ËSHTË PJESA QË E VENDOS TI =====
+// Butoni "Fiskal" thërret këtë funksion. Zëvendësoje trupin me versionin tënd.
+// Të dhënat e faturës janë te currentFatureData (d.fat, d.data, d.items, d.total, d.tvsh, ...).
+function printPOS80Fiskal(){
+  alert('Versioni fiskal nuk është vendosur ende (funksioni printPOS80Fiskal te reports.js).');
+}
+
+// ===== JO FISKAL: versioni i thjeshtë, i lidhur =====
+function printPOS80JoFiskal(){
   const d=currentFatureData;
-  fo=fo||{};
   const curr=d.valuta||'ALL';
   const cLbl=curr==='ALL'?'LEK':curr;
   const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -1117,18 +1090,9 @@ function printPOS80Do(fiscal,fo){
     <div class="row b"><span>Borxh mbetur:</span><span>${fmt(d.borxh)} ${cLbl}</span></div>
     ${d.afat?`<div class="row"><span>Afati i pagesës:</span><span>${esc(d.afat)}</span></div>`:''}`:'';
 
-  let bottomHtml;
-  if(fiscal){
-    const link=fo.qrlink?_makeQRSVG(fo.qrlink,110):'';
-    bottomHtml=`
-      <div class="fs">NSLF: ${esc(fo.nslf)}</div>
-      <div class="fs">NIVF: ${esc(fo.nivf)}</div>
-      ${link?`<div class="qr">${link}</div>`:''}`;
-  }else{
-    bottomHtml=`
-      <div class="note">Dokument jo fiskal</div>
-      <div class="qr">${_makeQRSVG(_qrDataStr(d),110)}</div>`;
-  }
+  const bottomHtml=`
+    <div class="note">Dokument jo fiskal</div>
+    <div class="qr">${_makeQRSVG(_qrDataStr(d),110)}</div>`;
 
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${isPrev?'Preventiv':'Fatura'} ${esc(d.fat)}</title>
   <style>
