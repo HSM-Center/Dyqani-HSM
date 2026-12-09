@@ -1169,9 +1169,8 @@ function printPOS80JoFiskal(){
     <div class="row b"><span>Borxh mbetur:</span><span>${fmt(d.borxh)} ${cLbl}</span></div>
     ${d.afat?`<div class="row"><span>Afati i pagesës:</span><span>${esc(d.afat)}</span></div>`:''}`:'';
 
-  const bottomHtml=`
-    <div class="note">Dokument jo fiskal</div>
-    <div class="qr">${_makeQRSVG(_qrDataStr(d),110)}</div>`;
+  // Fatura jo fiskale: pa barcode/QR dhe pa shenimin "Dokument jo fiskal".
+  // Ne fund mbetet vetem falenderimi i subjektit.
 
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${isPrev?'Preventiv':'Fatura'} ${esc(d.fat)}</title>
   <style>
@@ -1218,7 +1217,6 @@ function printPOS80JoFiskal(){
     <div class="sum">Total me TVSH: ${fmt(grand)} ${cLbl}<br>Total pa TVSH: ${fmt(net)} ${cLbl}<br>Vlera e TVSH: ${fmt(vatAmt)} ${cLbl}</div>
     ${debtHtml}
     ${isPrev?'<div class="note">Vlerësim çmimi — jo faturë tatimore</div>':''}
-    ${bottomHtml}
     <div class="foot">${esc(bizCfg.footer||'Faleminderit!')}</div>
     <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
   </body></html>`;
