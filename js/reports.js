@@ -1032,44 +1032,29 @@ function printFature(){
 }
 
 function printPOS80(){
-  const d=currentFatureData;
-  const curr=d.valuta||'ALL';
-  const cLbl=curr==='ALL'?'LEK':curr;
+  const d=currentFatureData, curr=d.valuta||'ALL', cLbl=curr==='ALL'?'LEK':curr;
   const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const fmt=n=>(Number(n)||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
   const isPrev=d.status==='preventiv'||d.pag==='Preventiv';
   const isSale=d.tipi==='SHITJEJE';
-
-  // Data dhe ora (DD-MM-YYYY HH:MM)
-  const now=new Date();
-  const hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
+  const now=new Date(), hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
   const dm=String(d.data||'').match(/(\d{4})-(\d{2})-(\d{2})/);
   const dateTime=(dm?`${dm[3]}-${dm[2]}-${dm[1]}`:esc(d.data||''))+` ${hh}:${mm}`;
-
   const method=/^cash$/i.test(d.pag||'')?'Para ne dore':(d.pag||'—');
   const pale=(d.pale||'—').substring(0,40);
-
-  const net=d.subtotal, vatAmt=d.tvsh, grand=d.total;
+  const net=Number(d.subtotal)||0, vatAmt=Number(d.tvsh)||0, grand=Number(d.total)||0;
   const vatRate=vatAmt>0?20:0;
-
-  const itemsHtml=d.items.map(it=>`
+  const itemsHtml=(d.items||[]).map(it=>`
     <div class="grid"><div>${(+it.sasia||0).toFixed(2)}</div><div>${esc(it.nje||'')}</div><div>${fmt(it.cm)}</div><div>${fmt(it.total)}</div></div>
     <div class="small">${esc(it.name)}</div>
     ${it.garancia?`<div class="small">Garancia: ${esc(it.garancia)}</div>`:''}`).join('');
-
-  const debtHtml=d.borxh>0?`
+  const debtHtml=Number(d.borxh)>0?`
     <div class="line"></div>
     <div class="row"><span>Paguar:</span><span>${fmt(d.paguar||0)} ${cLbl}</span></div>
     <div class="row b"><span>Borxh mbetur:</span><span>${fmt(d.borxh)} ${cLbl}</span></div>
     ${d.afat?`<div class="row"><span>Afati i pagesës:</span><span>${esc(d.afat)}</span></div>`:''}`:'';
-
-  // Kodet fiskale shfaqen VETËM nëse vijnë nga sistemi fiskal (d.nslf / d.nivf)
-  const fiscalHtml=(d.nslf||d.nivf)?`
-    ${d.nslf?`<div class="fs">NSLF: ${esc(d.nslf)}</div>`:''}
-    ${d.nivf?`<div class="fs">NIVF: ${esc(d.nivf)}</div>`:''}`:'';
-
+  const fiscalHtml=(d.nslf||d.nivf)?`${d.nslf?`<div class="fs">NSLF: ${esc(d.nslf)}</div>`:''}${d.nivf?`<div class="fs">NIVF: ${esc(d.nivf)}</div>`:''}`:'';
   const qrSVG=_makeQRSVG(_qrDataStr(d),110);
-
   const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${isPrev?'Preventiv':'Fatura'} ${esc(d.fat)}</title>
   <style>
     @page{size:80mm auto;margin:2mm}
@@ -1077,8 +1062,7 @@ function printPOS80(){
     html,body{margin:0;padding:0;background:#fff}
     body{width:66mm;margin-left:3mm;font-family:Arial,sans-serif;font-size:11px;color:#000}
     .title{text-align:center;font-size:16px;font-weight:bold;margin:4px 0 6px}
-    .b{font-weight:bold}
-    .p{margin:2px 0;line-height:1.3;word-break:break-word}
+    .b{font-weight:bold}.p{margin:2px 0;line-height:1.3;word-break:break-word}
     .grid{display:grid;grid-template-columns:1fr 1fr 1.3fr 1.3fr;font-size:11px}
     .grid>div:nth-child(4n+3),.grid>div:nth-child(4n){text-align:right}
     .grid.th>div{border-bottom:1px solid #000;padding-bottom:1px}
@@ -1087,13 +1071,11 @@ function printPOS80(){
     .row{display:flex;justify-content:space-between;font-size:11px;margin:2px 0}
     .tot{display:flex;justify-content:space-between;font-size:14px;font-weight:bold;margin:4px 0}
     .vat{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;font-size:9px}
-    .vat>div:nth-child(3n+2){text-align:center}
-    .vat>div:nth-child(3n){text-align:right}
+    .vat>div:nth-child(3n+2){text-align:center}.vat>div:nth-child(3n){text-align:right}
     .sum{text-align:right;margin:6px 0;line-height:1.4}
     .fs{font-size:10px;word-break:break-all;margin:2px 0}
     .note{font-size:9px;text-align:center;margin:6px 0}
-    .qr{display:flex;justify-content:center;margin:6px 0}
-    .qr svg{width:42mm;height:42mm}
+    .qr{display:flex;justify-content:center;margin:6px 0}.qr svg{width:42mm;height:42mm}
     .foot{text-align:center;font-size:10px;margin:4px 0}
   </style></head><body>
     <div class="title">${isPrev?'PREVENTIV':'FATURË'}</div>
@@ -1120,120 +1102,98 @@ function printPOS80(){
     <div class="foot">${esc(bizCfg.footer||'Faleminderit!')}</div>
     <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
   </body></html>`;
-
   const win=window.open('','_blank','width=400,height=700');
-  win.document.write(html);
-  win.document.close();
+  if(!win){alert('Lejo hapjen e dritareve popup për të printuar faturën.');return;}
+  win.document.write(html);win.document.close();
 }
+
 function exportPDF(){
-  const{jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const d=currentFatureData;const pw=doc.internal.pageSize.getWidth();
-  const ph=doc.internal.pageSize.getHeight();
-  const curr = d.valuta || 'ALL';
-  const isPrev = d.status==='preventiv' || d.pag==='Preventiv';
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const d=currentFatureData, pw=doc.internal.pageSize.getWidth(), ph=doc.internal.pageSize.getHeight();
+  const curr=d.valuta||'ALL', cLbl=curr==='ALL'?'LEK':curr;
+  const isPrev=d.status==='preventiv'||d.pag==='Preventiv';
+  const isSale=d.tipi==='SHITJEJE';
+  const left=16, right=pw-16, contentW=right-left;
+  const safe=s=>String(s==null?'':s);
+  const fmt=n=>fmtModal(Number(n)||0,curr);
+  const dateText=safe(d.data);
+  const method=/^cash$/i.test(d.pag||'')?'Para ne dore':(d.pag||'—');
 
-  // HEADER gradient
-  if(isPrev){
-    doc.setFillColor(51,65,85);doc.rect(0,0,pw,30,'F');
-    doc.setTextColor(255,255,255);doc.setFontSize(22);doc.setFont('helvetica','bold');
-    doc.text('PREVENTIV', pw/2, 18, {align:'center'});
-    // Reset colors for company name
-    doc.setTextColor(255,255,255);doc.setFontSize(14);
-  } else {
-    doc.setFillColor(30,58,95);doc.rect(0,0,pw/2,30,'F');
-    doc.setFillColor(26,107,138);doc.rect(pw/2-1,0,pw/2+1,30,'F');
+  // I njëjti stil i pastër RadiusPOS80: bardh e zi, titull qendror, ndarje të holla.
+  doc.setTextColor(0,0,0);doc.setFont('helvetica','bold');doc.setFontSize(18);
+  doc.text(isPrev?'PREVENTIV':'FATURË',pw/2,20,{align:'center'});
+  let y=29;
+  doc.setFontSize(11);doc.text(safe(bizCfg.emri||''),left,y);y+=6;
+  doc.setFont('helvetica','normal');doc.setFontSize(9);
+  if(bizCfg.nipt){doc.text('NIPT: '+safe(bizCfg.nipt),left,y);y+=5;}
+  if(bizCfg.adresa){const lines=doc.splitTextToSize(safe(bizCfg.adresa),contentW);doc.text(lines,left,y);y+=lines.length*4.2;}
+  if(bizCfg.tel){doc.text('Tel: '+safe(bizCfg.tel),left,y);y+=5;}
+  doc.text('Data dhe ora: '+dateText,left,y);y+=5;
+  doc.text('Nr: '+safe(d.fat),left,y);y+=5;
+  doc.text((isSale?'Klienti':'Furnitori')+': '+safe(d.pale||'—'),left,y);y+=5;
+  doc.text('Mënyra e pagesës: '+safe(method),left,y);y+=7;
+
+  const rows=(d.items||[]).map((it,i)=>[
+    Number(it.sasia||0).toFixed(2),safe(it.nje||''),fmt(it.cm),fmt(it.total),
+    safe(it.name)+(it.garancia?'\nGarancia: '+safe(it.garancia):'')
+  ]);
+  doc.autoTable({
+    startY:y,head:[['Sasia','Njësia','Çmimi','Totali','Përshkrimi']],
+    body:rows,theme:'plain',
+    headStyles:{textColor:[0,0,0],fontStyle:'bold',fontSize:9,lineWidth:{bottom:0.35},lineColor:[0,0,0]},
+    styles:{font:'helvetica',fontSize:9,textColor:[0,0,0],cellPadding:2.5,lineWidth:{bottom:0.15},lineColor:[190,190,190],overflow:'linebreak'},
+    columnStyles:{0:{cellWidth:19,halign:'center'},1:{cellWidth:20,halign:'center'},2:{cellWidth:27,halign:'right'},3:{cellWidth:27,halign:'right'},4:{cellWidth:'auto'}},
+    margin:{left,right}
+  });
+  y=doc.lastAutoTable.finalY+6;
+  if(y>ph-75){doc.addPage();y=20;}
+  doc.setDrawColor(0,0,0);doc.setLineWidth(.3);doc.line(left,y,right,y);y+=6;
+  doc.setFont('helvetica','bold');doc.setFontSize(12);
+  doc.text('Totali '+cLbl,right-48,y);doc.text(fmt(d.total),right,y,{align:'right'});y+=7;
+  doc.setFont('helvetica','normal');doc.setFontSize(9);
+  const net=Number(d.subtotal)||0, vat=Number(d.tvsh)||0, rate=vat>0?20:0;
+  const vatRows=[['TVSH', 'Vlera pa TVSH', 'Vlera e TVSH'],[rate+'%',fmt(net),fmt(vat)]];
+  doc.autoTable({startY:y,body:vatRows,theme:'plain',styles:{fontSize:8,textColor:[0,0,0],cellPadding:1.5,lineWidth:0},columnStyles:{0:{cellWidth:35},1:{cellWidth:55,halign:'center'},2:{cellWidth:45,halign:'right'}},margin:{left:right-135,right}});
+  y=doc.lastAutoTable.finalY+5;
+  doc.setFontSize(9);doc.text('Total me TVSH: '+fmt(d.total)+' '+cLbl,right,y,{align:'right'});y+=5;
+  doc.text('Total pa TVSH: '+fmt(net)+' '+cLbl,right,y,{align:'right'});y+=5;
+  doc.text('Vlera e TVSH: '+fmt(vat)+' '+cLbl,right,y,{align:'right'});y+=7;
+  if(Number(d.borxh)>0){
+    doc.setDrawColor(0,0,0);doc.line(left,y,right,y);y+=5;
+    doc.text('Paguar: '+fmt(d.paguar||0)+' '+cLbl,left,y);y+=5;
+    doc.setFont('helvetica','bold');doc.text('Borxh mbetur: '+fmt(d.borxh)+' '+cLbl,left,y);y+=5;
+    if(d.afat){doc.setFont('helvetica','normal');doc.text('Afati i pagesës: '+safe(d.afat),left,y);y+=5;}
   }
-  doc.setTextColor(255,255,255);doc.setFontSize(16);doc.setFont('helvetica','bold');doc.text(bizCfg.emri,14,13);
-  doc.setFontSize(8);doc.setFont('helvetica','normal');doc.text([bizCfg.adresa,bizCfg.nipt?'NIPT: '+bizCfg.nipt:'',bizCfg.tel?'Tel: '+bizCfg.tel:''].filter(Boolean).join('  ·  '),14,21);
-  doc.setFontSize(8);doc.setTextColor(200,230,255);doc.text(isPrev?'OFERTË / QUOTATION':'FATURË / INVOICE',pw-14,11,{align:'right'});
-  doc.setFontSize(16);doc.setFont('helvetica','bold');doc.setTextColor(255,255,255);doc.text(d.fat,pw-14,22,{align:'right'});
-
-  // KLIENTI + DATA
-  doc.setTextColor(50,50,50);doc.setFontSize(9);doc.setFont('helvetica','normal');
-  doc.text('Data: '+d.data,14,38);
-  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text((d.tipi==='SHITJEJE'?'KLIENTI':'FURNITORI')+':',14,46);
-  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(d.pale||'—',14,53);
-  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('MËNYRA PAGESËS:',pw/2,46);
-  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(d.pag||'—',pw/2,53);
-  if(isPrev){
-    // Watermark në PDF
-    doc.setTextColor(240,240,240);doc.setFontSize(60);doc.setFont('helvetica','bold');
-    doc.saveGraphicsState();
-    doc.setGState(new doc.GState({opacity: 0.1}));
-    doc.text('PREVENTIV', pw/2, ph/2, {align:'center', angle:45});
-    doc.restoreGraphicsState();
-
-    doc.setTextColor(217,119,6);doc.setFont('helvetica','bold');doc.setFontSize(9);
-    doc.text('Ofertë Çmimi — Informacion mbi vlerat e kërkuara',pw-14,53,{align:'right'});
+  if(isPrev){y+=3;doc.setFont('helvetica','bold');doc.text('Vlerësim çmimi — jo faturë tatimore',pw/2,y,{align:'center'});y+=6;}
+  if(d.nslf||d.nivf){
+    doc.setFont('helvetica','normal');doc.setFontSize(8);
+    if(d.nslf){doc.text('NSLF: '+safe(d.nslf),left,y);y+=4;}
+    if(d.nivf){doc.text('NIVF: '+safe(d.nivf),left,y);y+=4;}
   }
-
-  // TABELA ARTIKUJVE
-  doc.autoTable({startY:62,head:[['#','Artikulli','Njësia','Sasia','Çmimi','Totali']],body:d.items.map((it,i)=>[String(i+1),it.garancia?`${it.name}\nGarancia: ${it.garancia}`:it.name,it.nje,String(it.sasia),fmtModal(it.cm,curr),fmtModal(it.total,curr)]),theme:'plain',headStyles:{fillColor:[17,24,39],textColor:255,fontSize:9,fontStyle:'bold',lineWidth:0},columnStyles:{0:{halign:'center',cellWidth:10},2:{halign:'center',cellWidth:18},3:{halign:'center',cellWidth:16},4:{halign:'right',cellWidth:30},5:{halign:'right',cellWidth:30}},styles:{fontSize:10,cellPadding:4,lineColor:[241,245,249],lineWidth:0.3},alternateRowStyles:{fillColor:[248,250,252]}});
-
-  // TOTALET
-  const fy=doc.lastAutoTable.finalY+8;const bx=pw-80;
-  doc.setDrawColor(220,220,220);doc.line(bx,fy,pw-14,fy);
-  doc.setTextColor(100,100,100);doc.setFontSize(9);doc.setFont('helvetica','normal');
-  doc.text('Nëntotali',bx,fy+7);doc.text(fmtModal(d.subtotal,curr),pw-14,fy+7,{align:'right'});
-  let fyOff=7;
-  if(d.tvsh>0){fyOff+=7;doc.text('TVSH (20%)',bx,fy+fyOff);doc.text(fmtModal(d.tvsh,curr),pw-14,fy+fyOff,{align:'right'});}
-  if(d.paguar>0){fyOff+=7;doc.setTextColor(22,163,74);doc.text('Paguar',bx,fy+fyOff);doc.text('-'+fmtModal(d.paguar,curr),pw-14,fy+fyOff,{align:'right'});}
-  doc.setLineWidth(.5);doc.setDrawColor(17,24,39);doc.line(bx,fy+fyOff+3,pw-14,fy+fyOff+3);
-  doc.setTextColor(d.borxh>0?220:22,d.borxh>0?38:163,d.borxh>0?38:74);
-  doc.setFontSize(13);doc.setFont('helvetica','bold');
-  const tyOff=fyOff+12;
-  doc.text('MBETET',bx,fy+tyOff);doc.text(fmtModal(d.borxh>0?d.borxh:0,curr),pw-14,fy+tyOff,{align:'right'});
-
-  // STATUS BADGE
-  const stColors={paguar:[220,252,231,22,163,74,'PAGUAR PLOTESISHT'],papaguar:[254,226,226,220,38,38,'PA PAGUAR'],pjeserisht:[237,233,254,124,58,237,'PJESERISHT'],preventiv:[254,243,199,217,119,6,'PREVENTIV']};
-  const sc=stColors[d.status||'paguar']||stColors.paguar;
-  const sy=fy+tyOff+14;
-  doc.setFillColor(sc[0],sc[1],sc[2]);doc.roundedRect(pw/2-35,sy,70,10,3,3,'F');
-  doc.setTextColor(sc[3],sc[4],sc[5]);doc.setFontSize(9);doc.setFont('helvetica','bold');
-  doc.text(sc[6],pw/2,sy+7,{align:'center'});
-
-  // QR CODE — vizato direkt në canvas (pa SVG blob, pa CORS probleme)
-  try {
-    const qrSize = 28; // mm në PDF
-    const qrPx = 200;  // pixels canvas
-    const qrX = (pw - qrSize) / 2;
-    const qrY = ph - qrSize - 18;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = qrPx; canvas.height = qrPx;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,qrPx,qrPx);
-
-    // Gjenero matricën QR dhe vizato në canvas
-    const qrText = _qrDataStr(d);
-    const chars = qrText.split('').map(c=>c.charCodeAt(0));
-    const N = 25;
-    let seed = chars.reduce((a,b,i)=>((a<<5)-a+b*(i+1))>>>0, 0);
-    function rng(){ seed=(seed*1664525+1013904223)>>>0; return seed; }
-    const cell = qrPx / N;
-    ctx.fillStyle = '#111827';
-    for(let r=0;r<N;r++){
-      for(let c=0;c<N;c++){
-        let dark;
-        if((r<7&&c<7)||(r<7&&c>=N-7)||(r>=N-7&&c<7)){
-          const fr=r<7?r:r-(N-7), fc=c<7?c:c-(N-7);
-          dark = !(fr===1||fr===5||fc===1||fc===5||(fr>1&&fr<5&&fc>1&&fc<5&&!(fr===3&&fc===3)));
-          if(fr===3&&fc===3) dark=true;
-        } else {
-          dark = (rng()+chars[Math.abs(r*N+c)%chars.length]*31+r*7+c*13)%3!==0;
-        }
-        if(dark) ctx.fillRect(c*cell, r*cell, cell, cell);
-      }
+  // QR i faturës: mbetet dinamik, pa përdorur kode fiskale shembull.
+  try{
+    const qrSize=28, qrPx=200, qrX=(pw-qrSize)/2, qrY=Math.max(y+3,ph-42);
+    const canvas=document.createElement('canvas');canvas.width=qrPx;canvas.height=qrPx;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,qrPx,qrPx);
+    const chars=_qrDataStr(d).split('').map(c=>c.charCodeAt(0)), N=25;
+    let seed=chars.reduce((acc,ch,i)=>((acc<<5)-acc+ch*(i+1))>>>0,0);
+    function rng(){seed=(seed*1664525+1013904223)>>>0;return seed;}
+    const cell=qrPx/N;ctx.fillStyle='#111827';
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+      let dark;
+      if((r<7&&c<7)||(r<7&&c>=N-7)||(r>=N-7&&c<7)){
+        const fr=r<7?r:r-(N-7),fc=c<7?c:c-(N-7);
+        dark=!(fr===1||fr===5||fc===1||fc===5||(fr>1&&fr<5&&fc>1&&fc<5&&!(fr===3&&fc===3)));
+        if(fr===3&&fc===3)dark=true;
+      }else dark=(rng()+chars[(r*N+c)%chars.length]*31+r*7+c*13)%3!==0;
+      if(dark)ctx.fillRect(c*cell,r*cell,cell,cell);
     }
-
-    const imgData = canvas.toDataURL('image/png');
-    doc.addImage(imgData,'PNG',qrX,qrY,qrSize,qrSize);
-    doc.setTextColor(150,150,150);doc.setFontSize(7);doc.setFont('helvetica','normal');
-    doc.text(d.fat, pw/2, qrY+qrSize+4, {align:'center'});
-  } catch(e){ console.warn('QR error:',e); }
-
-  // FOOTER
-  doc.setFontSize(8);doc.setTextColor(180,180,180);
-  doc.text((bizCfg.footer||'Faleminderit për bashkëpunimin!')+' · '+bizCfg.emri, pw/2, ph-6, {align:'center'});
+    doc.addImage(canvas.toDataURL('image/png'),'PNG',qrX,qrY,qrSize,qrSize);
+    doc.setFontSize(7);doc.setTextColor(130,130,130);doc.text(safe(d.fat),pw/2,qrY+qrSize+4,{align:'center'});
+  }catch(e){console.warn('QR error:',e);}
+  doc.setFontSize(8);doc.setTextColor(130,130,130);
+  doc.text(safe(bizCfg.footer||'Faleminderit!'),pw/2,ph-7,{align:'center'});
   doc.save((isPrev?'Preventiv-':'Fatura-')+d.fat+'.pdf');
 }
+
