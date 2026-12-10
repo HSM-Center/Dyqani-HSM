@@ -1013,22 +1013,8 @@ function _generateFaturaQR(d){
 }
 
 function printFature(){
-  const d = currentFatureData;
-  // Injekto QR SVG direkt para se të marrësh outerHTML
-  var qrId = 'qr-fat-' + d.fat.replace(/[^a-z0-9]/gi,'');
-  var qrEl = document.getElementById(qrId);
-  if(qrEl) qrEl.innerHTML = _makeQRSVG(_qrDataStr(d), 110);
-
-  const html = document.getElementById('fat-print-body').outerHTML;
-  const win = window.open('','_blank','width=860,height=1000');
-  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,sans-serif;background:#f8fafc;color:#0f172a}table{width:100%;border-collapse:collapse}tr:not(:last-child) td{border-bottom:1px solid #f1f5f9}@page{margin:0;size:A4}@media print{body{background:#fff}.no-print{display:none!important}}</style>
-    </head><body>
-    <div style="max-width:720px;margin:0 auto;background:#fff;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.08)">${html}</div>
-    <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
-    </body></html>`);
-  win.document.close();
+  // A4 përdor të njëjtën zgjedhje Fiskal / Jo fiskal si POS80.
+  printA4();
 }
 
 // Imazhi origjinal QR + shqiponja nga RadiusPOS80.
@@ -1222,6 +1208,197 @@ function printPOS80JoFiskal(){
   </body></html>`;
 
   const win=window.open('','_blank','width=400,height=700');
+  win.document.write(html);
+  win.document.close();
+}
+// ===== POS80: zgjedhja Fiskal / Jo fiskal =====
+function printA4(){
+  if(!currentFatureData) return;
+  const old=document.getElementById('pos-choose-modal'); if(old) old.remove();
+  const ov=document.createElement('div');
+  ov.id='pos-choose-modal';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML=`
+    <div style="background:#fff;color:#0f172a;border-radius:14px;padding:20px;width:100%;max-width:320px;font-family:Inter,Arial,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center">
+      <div style="font-size:16px;font-weight:800;margin-bottom:14px">🖨️ Printo A4</div>
+      <button id="pos-jofiskal" style="width:100%;padding:12px;margin-bottom:8px;border:0;background:#2563eb;color:#fff;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Jo fiskal</button>
+      <button id="pos-fiskal" style="width:100%;padding:12px;margin-bottom:8px;border:0;background:#16a34a;color:#fff;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Fiskal</button>
+      <button id="pos-cancel" style="width:100%;padding:9px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer">Anulo</button>
+    </div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
+  ov.querySelector('#pos-cancel').onclick=()=>ov.remove();
+  ov.querySelector('#pos-jofiskal').onclick=()=>{ov.remove();printA4JoFiskal();};
+  ov.querySelector('#pos-fiskal').onclick=()=>{ov.remove();printA4Fiskal();};
+}
+
+// ===== FISKAL: faturë POS80 me të gjitha të dhënat =====
+function printA4Fiskal(){
+  const d=currentFatureData, curr=d.valuta||'ALL', cLbl=curr==='ALL'?'LEK':curr;
+  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const fmt=n=>(Number(n)||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  const isPrev=d.status==='preventiv'||d.pag==='Preventiv';
+  const isSale=d.tipi==='SHITJEJE';
+  const now=new Date(), hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
+  const dm=String(d.data||'').match(/(\d{4})-(\d{2})-(\d{2})/);
+  const dateTime=(dm?`${dm[3]}-${dm[2]}-${dm[1]}`:esc(d.data||''))+` ${hh}:${mm}`;
+  const method=/^cash$/i.test(d.pag||'')?'Para ne dore':(d.pag||'—');
+  const pale=(d.pale||'—').substring(0,40);
+  const net=Number(d.subtotal)||0, vatAmt=Number(d.tvsh)||0, grand=Number(d.total)||0;
+  const vatRate=vatAmt>0?20:0;
+  const itemsHtml=(d.items||[]).map(it=>`
+    <div class="grid"><div>${(+it.sasia||0).toFixed(2)}</div><div>${esc(it.nje||'')}</div><div>${fmt(it.cm)}</div><div>${fmt(it.total)}</div></div>
+    <div class="small">${esc(it.name)}</div>
+    ${it.garancia?`<div class="small">Garancia: ${esc(it.garancia)}</div>`:''}`).join('');
+  const debtHtml=Number(d.borxh)>0?`
+    <div class="line"></div>
+    <div class="row"><span>Paguar:</span><span>${fmt(d.paguar||0)} ${cLbl}</span></div>
+    <div class="row b"><span>Borxh mbetur:</span><span>${fmt(d.borxh)} ${cLbl}</span></div>
+    ${d.afat?`<div class="row"><span>Afati i pagesës:</span><span>${esc(d.afat)}</span></div>`:''}`:'';
+  const nslf = d.nslf || 'BD91CDD9255535E52D267043B2750FAF';
+  const nivf = d.nivf || '864307cc-cf69-4561-b8e6-6050568dbafd';
+  const fiscalHtml = `
+    <div class="fs">NSLF: ${esc(nslf)}</div>
+    <div class="fs">NIVF: ${esc(nivf)}</div>
+    <div class="fs" style="text-align:center">Gjeneruar nga devPOS</div>
+    <img class="qrimg" src="${POS80_QR_IMAGE}" alt="QR dhe shqiponja">
+  `;
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${isPrev?'Preventiv':'Fatura'} ${esc(d.fat)}</title>
+  <style>
+    @page{size:A4 portrait;margin:12mm}
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:#fff} .line{margin:8px 0} .note{font-size:11px;text-align:center;margin:12px 0}
+    body{width:186mm;margin:0 auto;font-family:Arial,sans-serif;font-size:12px;color:#000}
+    .title{text-align:center;font-size:22px;font-weight:bold;margin:10px 0 16px}
+    .b{font-weight:bold}.p{margin:4px 0;line-height:1.45;word-break:break-word}
+    .grid{display:grid;grid-template-columns:1fr 1fr 1.3fr 1.3fr;font-size:12px;padding:5px 0}
+    .grid>div:nth-child(4n+3),.grid>div:nth-child(4n){text-align:right}
+    .grid.th>div{border-bottom:1px solid #000;padding-bottom:1px}
+    .small{font-size:11px;margin:2px 0 7px;word-break:break-word}
+    .line{border-bottom:1px solid #000;margin:2px 0 4px}
+    .row{display:flex;justify-content:space-between;font-size:11px;margin:2px 0}
+    .tot{display:flex;justify-content:space-between;font-size:18px;font-weight:bold;margin:12px 0}
+    .vat{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;font-size:11px;margin-top:8px}
+    .vat>div:nth-child(3n+2){text-align:center}.vat>div:nth-child(3n){text-align:right}
+    .sum{text-align:right;margin:12px 0;line-height:1.6;font-size:12px}
+    .fs{font-size:11px;word-break:break-all;margin:4px 0}
+    .note{font-size:9px;text-align:center;margin:6px 0}
+    .qr{display:flex;justify-content:center;margin:6px 0}.qr svg{width:42mm;height:42mm}
+    .qrimg{display:block;width:48mm;max-width:100%;height:auto;margin:12px auto;object-fit:contain}
+    .foot{text-align:center;font-size:12px;margin:12px 0}
+  </style></head><body>
+    <div class="title">${isPrev?'PREVENTIV':'FATURË'}</div>
+    <div class="p b">${esc(bizCfg.emri||'')}</div>
+    ${bizCfg.nipt?`<div class="p b">NIPT: ${esc(bizCfg.nipt)}</div>`:''}
+    ${bizCfg.adresa?`<div class="p b">${esc(bizCfg.adresa)}</div>`:''}
+    ${bizCfg.tel?`<div class="p">Tel: ${esc(bizCfg.tel)}</div>`:''}
+    <div class="p">Data dhe ora: ${dateTime}</div>
+    <div class="p">Nr: ${esc(d.fat)}</div>
+    <div class="p">${isSale?'Klienti':'Furnitori'}: ${esc(pale)}</div>
+    <div class="p">Mënyra e pagesës: ${esc(method)}</div>
+    <div class="small" style="text-align:right;margin-top:6px">${cLbl}</div>
+    <div class="grid th"><div>Sasia</div><div>Njësia</div><div>Çmimi</div><div>Totali</div></div>
+    ${itemsHtml}
+    <div class="line"></div>
+    <div class="tot"><span>Totali ${cLbl}</span><span>${fmt(grand)}</span></div>
+    <div class="vat"><div>TVSH</div><div>Vlera pa TVSH</div><div>Vlera e TVSH</div>
+      <div>${vatRate}%</div><div>${fmt(net)}</div><div>${fmt(vatAmt)}</div></div>
+    <div class="sum">Total me TVSH: ${fmt(grand)} ${cLbl}<br>Total pa TVSH: ${fmt(net)} ${cLbl}<br>Vlera e TVSH: ${fmt(vatAmt)} ${cLbl}</div>
+    ${debtHtml}
+    ${isPrev?'<div class="note">Vlerësim çmimi — jo faturë tatimore</div>':''}
+    ${fiscalHtml}
+    <div class="foot">${esc(bizCfg.footer||'Faleminderit!')}</div>
+    <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
+  </body></html>`;
+  const win=window.open('','_blank','width=1000,height=1200');
+  if(!win){alert('Lejo hapjen e dritareve popup për të printuar faturën.');return;}
+  win.document.write(html);win.document.close();
+}
+
+// ===== JO FISKAL: versioni i thjeshtë, i lidhur =====
+function printA4JoFiskal(){
+  const d=currentFatureData;
+  const curr=d.valuta||'ALL';
+  const cLbl=curr==='ALL'?'LEK':curr;
+  const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const fmt=n=>(Number(n)||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  const isPrev=d.status==='preventiv'||d.pag==='Preventiv';
+  const isSale=d.tipi==='SHITJEJE';
+
+  const now=new Date();
+  const hh=String(now.getHours()).padStart(2,'0'), mm=String(now.getMinutes()).padStart(2,'0');
+  const dm=String(d.data||'').match(/(\d{4})-(\d{2})-(\d{2})/);
+  const dateTime=(dm?`${dm[3]}-${dm[2]}-${dm[1]}`:esc(d.data||''))+` ${hh}:${mm}`;
+
+  const method=/^cash$/i.test(d.pag||'')?'Para ne dore':(d.pag||'—');
+  const pale=(d.pale||'—').substring(0,40);
+  const net=d.subtotal, vatAmt=d.tvsh, grand=d.total;
+  const vatRate=vatAmt>0?20:0;
+
+  const itemsHtml=d.items.map(it=>`
+    <div class="grid"><div>${(+it.sasia||0).toFixed(2)}</div><div>${esc(it.nje||'')}</div><div>${fmt(it.cm)}</div><div>${fmt(it.total)}</div></div>
+    <div class="small">${esc(it.name)}</div>
+    ${it.garancia?`<div class="small">Garancia: ${esc(it.garancia)}</div>`:''}`).join('');
+
+  const debtHtml=d.borxh>0?`
+    <div class="line"></div>
+    <div class="row"><span>Paguar:</span><span>${fmt(d.paguar||0)} ${cLbl}</span></div>
+    <div class="row b"><span>Borxh mbetur:</span><span>${fmt(d.borxh)} ${cLbl}</span></div>
+    ${d.afat?`<div class="row"><span>Afati i pagesës:</span><span>${esc(d.afat)}</span></div>`:''}`:'';
+
+  // Fatura jo fiskale: pa barcode/QR dhe pa shenimin "Dokument jo fiskal".
+  // Ne fund mbetet vetem falenderimi i subjektit.
+
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${isPrev?'Preventiv':'Fatura'} ${esc(d.fat)}</title>
+  <style>
+    @page{size:A4 portrait;margin:12mm}
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:#fff} .line{margin:8px 0} .note{font-size:11px;text-align:center;margin:12px 0}
+    body{width:186mm;margin:0 auto;font-family:Arial,sans-serif;font-size:12px;color:#000}
+    .title{text-align:center;font-size:22px;font-weight:bold;margin:10px 0 16px}
+    .b{font-weight:bold}
+    .p{margin:4px 0;line-height:1.45;word-break:break-word}
+    .grid{display:grid;grid-template-columns:1fr 1fr 1.3fr 1.3fr;font-size:12px;padding:5px 0}
+    .grid>div:nth-child(4n+3),.grid>div:nth-child(4n){text-align:right}
+    .grid.th>div{border-bottom:1px solid #000;padding-bottom:1px}
+    .small{font-size:11px;margin:2px 0 7px;word-break:break-word}
+    .line{border-bottom:1px solid #000;margin:2px 0 4px}
+    .row{display:flex;justify-content:space-between;font-size:11px;margin:2px 0}
+    .tot{display:flex;justify-content:space-between;font-size:18px;font-weight:bold;margin:12px 0}
+    .vat{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;font-size:11px;margin-top:8px}
+    .vat>div:nth-child(3n+2){text-align:center}
+    .vat>div:nth-child(3n){text-align:right}
+    .sum{text-align:right;margin:12px 0;line-height:1.6;font-size:12px}
+    .fs{font-size:11px;word-break:break-all;margin:4px 0}
+    .note{font-size:9px;text-align:center;margin:6px 0}
+    .qr{display:flex;justify-content:center;margin:6px 0}
+    .qr svg{width:42mm;height:42mm}
+    .foot{text-align:center;font-size:12px;margin:12px 0}
+  </style></head><body>
+    <div class="title">${isPrev?'PREVENTIV':'FATURË'}</div>
+    <div class="p b">${esc(bizCfg.emri||'')}</div>
+    ${bizCfg.nipt?`<div class="p b">NIPT: ${esc(bizCfg.nipt)}</div>`:''}
+    ${bizCfg.adresa?`<div class="p b">${esc(bizCfg.adresa)}</div>`:''}
+    ${bizCfg.tel?`<div class="p">Tel: ${esc(bizCfg.tel)}</div>`:''}
+    <div class="p">Data dhe ora: ${dateTime}</div>
+    <div class="p">Nr: ${esc(d.fat)}</div>
+    <div class="p">${isSale?'Klienti':'Furnitori'}: ${esc(pale)}</div>
+    <div class="p">Mënyra e pagesës: ${esc(method)}</div>
+    <div class="small" style="text-align:right;margin-top:6px">${cLbl}</div>
+    <div class="grid th"><div>Sasia</div><div>Njësia</div><div>Çmimi</div><div>Totali</div></div>
+    ${itemsHtml}
+    <div class="line"></div>
+    <div class="tot"><span>Totali ${cLbl}</span><span>${fmt(grand)}</span></div>
+    <div class="vat"><div>TVSH</div><div>Vlera pa TVSH</div><div>Vlera e TVSH</div>
+      <div>${vatRate}%</div><div>${fmt(net)}</div><div>${fmt(vatAmt)}</div></div>
+    <div class="sum">Total me TVSH: ${fmt(grand)} ${cLbl}<br>Total pa TVSH: ${fmt(net)} ${cLbl}<br>Vlera e TVSH: ${fmt(vatAmt)} ${cLbl}</div>
+    ${debtHtml}
+    ${isPrev?'<div class="note">Vlerësim çmimi — jo faturë tatimore</div>':''}
+    <div class="foot">${esc(bizCfg.footer||'Faleminderit!')}</div>
+    <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
+  </body></html>`;
+
+  const win=window.open('','_blank','width=1000,height=1200');
   win.document.write(html);
   win.document.close();
 }
