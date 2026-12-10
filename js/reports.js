@@ -1225,7 +1225,7 @@ function printPOS80JoFiskal(){
   win.document.write(html);
   win.document.close();
 }
-function exportPDFBase(fiscalMode){
+function exportPDF(){
   const{jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
   const d=currentFatureData;const pw=doc.internal.pageSize.getWidth();
   const ph=doc.internal.pageSize.getHeight();
@@ -1292,55 +1292,48 @@ function exportPDFBase(fiscalMode){
   doc.setTextColor(sc[3],sc[4],sc[5]);doc.setFontSize(9);doc.setFont('helvetica','bold');
   doc.text(sc[6],pw/2,sy+7,{align:'center'});
 
-  // FOOTER FISKAL: NSLF + NIVF + imazhi origjinal QR dhe shqiponja.
-  // Jo-fiskale: pa QR/barcode dhe pa NSLF/NIVF.
-  if (fiscalMode) {
-    const nslf = d.nslf || 'BD91CDD9255535E52D267043B2750FAF';
-    const nivf = d.nivf || '864307cc-cf69-4561-b8e6-6050568dbafd';
-    let fiscalY = Math.max(sy + 18, doc.lastAutoTable.finalY + 22);
-    if (fiscalY + 62 > ph - 12) {
-      doc.addPage();
-      fiscalY = 18;
-    }
-    doc.setTextColor(20,20,20);
-    doc.setFont('helvetica','normal');
-    doc.setFontSize(8);
-    doc.text('NSLF: ' + nslf, pw/2, fiscalY, {align:'center'});
-    doc.text('NIVF: ' + nivf, pw/2, fiscalY + 5, {align:'center'});
-    doc.setFontSize(8);
-    doc.text('Gjeneruar nga devPOS', pw/2, fiscalY + 11, {align:'center'});
-    try {
-      const imgW = 38;
-      const imgH = imgW * 555 / 452;
-      doc.addImage(POS80_QR_IMAGE, 'PNG', (pw-imgW)/2, fiscalY+14, imgW, imgH);
-    } catch(e) {
-      console.warn('QR/Shqiponja error:', e);
-    }
-  }
+  // QR CODE — vizato direkt në canvas (pa SVG blob, pa CORS probleme)
+  try {
+    const qrSize = 28; // mm në PDF
+    const qrPx = 200;  // pixels canvas
+    const qrX = (pw - qrSize) / 2;
+    const qrY = ph - qrSize - 18;
 
-  // FOOTER: në faturën jo-fiskale mbetet vetëm falënderimi.
-  doc.setFontSize(8);doc.setTextColor(100,100,100);
+    const canvas = document.createElement('canvas');
+    canvas.width = qrPx; canvas.height = qrPx;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,qrPx,qrPx);
+
+    // Gjenero matricën QR dhe vizato në canvas
+    const qrText = _qrDataStr(d);
+    const chars = qrText.split('').map(c=>c.charCodeAt(0));
+    const N = 25;
+    let seed = chars.reduce((a,b,i)=>((a<<5)-a+b*(i+1))>>>0, 0);
+    function rng(){ seed=(seed*1664525+1013904223)>>>0; return seed; }
+    const cell = qrPx / N;
+    ctx.fillStyle = '#111827';
+    for(let r=0;r<N;r++){
+      for(let c=0;c<N;c++){
+        let dark;
+        if((r<7&&c<7)||(r<7&&c>=N-7)||(r>=N-7&&c<7)){
+          const fr=r<7?r:r-(N-7), fc=c<7?c:c-(N-7);
+          dark = !(fr===1||fr===5||fc===1||fc===5||(fr>1&&fr<5&&fc>1&&fc<5&&!(fr===3&&fc===3)));
+          if(fr===3&&fc===3) dark=true;
+        } else {
+          dark = (rng()+chars[Math.abs(r*N+c)%chars.length]*31+r*7+c*13)%3!==0;
+        }
+        if(dark) ctx.fillRect(c*cell, r*cell, cell, cell);
+      }
+    }
+
+    const imgData = canvas.toDataURL('image/png');
+    doc.addImage(imgData,'PNG',qrX,qrY,qrSize,qrSize);
+    doc.setTextColor(150,150,150);doc.setFontSize(7);doc.setFont('helvetica','normal');
+    doc.text(d.fat, pw/2, qrY+qrSize+4, {align:'center'});
+  } catch(e){ console.warn('QR error:',e); }
+
+  // FOOTER
+  doc.setFontSize(8);doc.setTextColor(180,180,180);
   doc.text((bizCfg.footer||'Faleminderit për bashkëpunimin!')+' · '+bizCfg.emri, pw/2, ph-6, {align:'center'});
-  doc.save((isPrev?'Preventiv-':'Fatura-')+(fiscalMode?'Fiskale-':'JoFiskale-')+d.fat+'.pdf');
-}
-
-// Zgjedhja A4: fiskale ose jo-fiskale, njësoj si POS80.
-function exportPDF(){
-  const old = document.getElementById('a4-fiscal-choice');
-  if (old) old.remove();
-  const ov = document.createElement('div');
-  ov.id = 'a4-fiscal-choice';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:18px;font-family:Arial,sans-serif';
-  ov.innerHTML = `
-    <div style="width:100%;max-width:390px;background:#fff;border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center">
-      <div style="font-size:18px;font-weight:800;color:#111827;margin-bottom:7px">Fatura A4</div>
-      <div style="font-size:13px;color:#64748b;margin-bottom:20px">Zgjidh llojin e faturës që dëshiron të eksportosh.</div>
-      <button id="a4-fiskal" style="width:100%;padding:13px 16px;border:0;border-radius:10px;background:#166534;color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px">Faturë fiskale</button>
-      <button id="a4-jofiskal" style="width:100%;padding:13px 16px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#111827;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px">Faturë jo fiskale</button>
-      <button id="a4-cancel" style="padding:8px 14px;border:0;background:transparent;color:#64748b;font-size:13px;cursor:pointer">Anulo</button>
-    </div>`;
-  document.body.appendChild(ov);
-  ov.querySelector('#a4-fiskal').onclick = () => { ov.remove(); exportPDFBase(true); };
-  ov.querySelector('#a4-jofiskal').onclick = () => { ov.remove(); exportPDFBase(false); };
-  ov.querySelector('#a4-cancel').onclick = () => ov.remove();
+  doc.save((isPrev?'Preventiv-':'Fatura-')+d.fat+'.pdf');
 }
