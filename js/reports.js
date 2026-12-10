@@ -1083,19 +1083,21 @@ function printFatureFiskal(){
   if(!d) return;
   let html=buildFatureHTML(d);
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const fiscalBlock=`<div style="margin:0 2.5rem 1rem;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:11px;color:#111827">
+  // Fundi fiskal ndjek të njëjtën strukturë si RadiusPOS80:
+  // NSLF, NIVF, shënimi devPOS, barcode, QR dhe shqiponja.
+  const fiscalBlock=`<div style="margin:0 2.5rem 6px;padding:10px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:11px;color:#111827;text-align:center">
     <div style="font-weight:800;margin-bottom:4px">TË DHËNAT FISKALE</div>
     ${d.nslf?`<div style="font-family:monospace;word-break:break-all">NSLF: ${esc(d.nslf)}</div>`:''}
     ${d.nivf?`<div style="font-family:monospace;word-break:break-all">NIVF: ${esc(d.nivf)}</div>`:''}
     ${!d.nslf&&!d.nivf?'<div>NSLF/NIVF nuk janë të disponueshme për këtë faturë.</div>':''}
+    <div style="font-size:10px;margin-top:4px">Gjeneruar nga devPOS</div>
   </div>`;
-  const barkodBlock=`<div style="margin:0 2.5rem 1rem;text-align:center"><div style="max-width:320px;margin:0 auto">${_makeCode128SVG(d.fat,46)}</div><div style="font-size:10px;font-family:monospace;letter-spacing:.1em;margin-top:3px">${esc(d.fat)}</div></div>`;
+  const barkodBlock=`<div style="margin:4px 2.5rem 6px;text-align:center"><div style="max-width:320px;margin:0 auto">${_makeCode128SVG(d.fat,46)}</div><div style="font-size:10px;font-family:monospace;letter-spacing:.1em;margin-top:3px">${esc(d.fat)}</div></div>`;
   html=html.replace('<!-- QR CODE NE MES -->', fiscalBlock+barkodBlock+'<!-- QR CODE NE MES -->');
-  html=`<div style="padding:18px 0 0">${_shqiponjaHTML(64)}</div>`+html;
   const qrId='qr-fat-'+String(d.fat||'').replace(/[^a-z0-9]/gi,'');
   const qr=_makeQRSVG(_qrDataStr(d),110);
   const qrPattern=new RegExp('(<div id="'+qrId+'"[^>]*>)([\\s\\S]*?)(</div>)');
-  html=html.replace(qrPattern,`$1${qr}$3`);
+  html=html.replace(qrPattern,`$1${qr}$3<div style="text-align:center;margin:5px auto 8px">${_shqiponjaHTML(64)}</div>`);
   const win=window.open('','_blank','width=860,height=1000');
   if(!win){alert('Lejo hapjen e dritareve popup për të printuar faturën.');return;}
   win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
@@ -1175,7 +1177,6 @@ function printPOS80Fiskal(){
     .qr{display:flex;justify-content:center;margin:6px 0}.qr svg{width:42mm;height:42mm}
     .foot{text-align:center;font-size:10px;margin:4px 0}
   </style></head><body>
-    <div style="text-align:center;margin-top:2px">${_shqiponjaHTML(46)}</div>
     <div class="title">${isPrev?'PREVENTIV':'FATURË'}</div>
     <div class="p b">${esc(bizCfg.emri||'')}</div>
     ${bizCfg.nipt?`<div class="p b">NIPT: ${esc(bizCfg.nipt)}</div>`:''}
@@ -1195,9 +1196,12 @@ function printPOS80Fiskal(){
     <div class="sum">Total me TVSH: ${fmt(grand)} ${cLbl}<br>Total pa TVSH: ${fmt(net)} ${cLbl}<br>Vlera e TVSH: ${fmt(vatAmt)} ${cLbl}</div>
     ${debtHtml}
     ${isPrev?'<div class="note">Vlerësim çmimi — jo faturë tatimore</div>':''}
-    ${fiscalHtml}
-    <div class="qr">${qrSVG}</div>
+    <div class="fs" style="text-align:center;font-weight:bold;margin-top:5px">TË DHËNAT FISKALE</div>
+    ${fiscalHtml || '<div class="fs" style="text-align:center">NSLF/NIVF nuk janë të disponueshme për këtë faturë.</div>'}
+    <div class="note">Gjeneruar nga devPOS</div>
     <div style="margin:4px 2mm 0"><div>${_makeCode128SVG(d.fat,38)}</div><div style="text-align:center;font-size:9px;letter-spacing:.1em">${esc(d.fat)}</div></div>
+    <div class="qr">${qrSVG}</div>
+    <div style="text-align:center;margin:4px auto 6px">${_shqiponjaHTML(46)}</div>
     <div class="foot">${esc(bizCfg.footer||'Faleminderit!')}</div>
     <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
   </body></html>`;
