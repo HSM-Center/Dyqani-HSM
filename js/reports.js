@@ -1012,7 +1012,7 @@ function _generateFaturaQR(d){
   tryGenerate(5);
 }
 
-function printFatureJoFiskal(){
+function printFature(){
   const d = currentFatureData;
   // Injekto QR SVG direkt para se të marrësh outerHTML
   var qrId = 'qr-fat-' + d.fat.replace(/[^a-z0-9]/gi,'');
@@ -1028,82 +1028,6 @@ function printFatureJoFiskal(){
     <div style="max-width:720px;margin:0 auto;background:#fff;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.08)">${html}</div>
     <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
     </body></html>`);
-  win.document.close();
-}
-
-
-// ===== SHQIPONJA ORIGJINALE NGA MODELI RADIUSPOS80 =====
-const _RADIUS_EAGLE_DATA='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHYAAAB7CAIAAAAuW+OYAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAAQUlEQVR42u3BMQEAAADCoPVPbQhfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALgMqpEAAdVsi7gAAAAASUVORK5CYII=';
-function _shqiponjaHTML(h){
-  const height=Number(h)||46;
-  return `<img src="${_RADIUS_EAGLE_DATA}" style="height:${height}px;width:auto;display:block;margin:0 auto;object-fit:contain" alt="Shqiponja">`;
-}
-
-function _makeCode128SVG(text, hpx){
-  const BARS=[11011001100,11001101100,11001100110,10010011000,10010001100,10001001100,10011001000,10011000100,10001100100,11001001000,11001000100,11000100100,10110011100,10011011100,10011001110,10111001100,10011101100,10011100110,11001110010,11001011100,11001001110,11011100100,11001110100,11101101110,11101001100,11100101100,11100100110,11101100100,11100110100,11100110010,11011011000,11011000110,11000110110,10100011000,10001011000,10001000110,10110001000,10001101000,10001100010,11010001000,11000101000,11000100010,10110111000,10110001110,10001101110,10111011000,10111000110,10001110110,11101110110,11010001110,11000101110,11011101000,11011100010,11011101110,11101011000,11101000110,11100010110,11101101000,11101100010,11100011010,11101111010,11001000010,11110001010,10100110000,10100001100,10010110000,10010000110,10000101100,10000100110,10110010000,10110000100,10011010000,10011000010,10000110100,10000110010,11000010010,11001010000,11110111010,11000010100,10001111010,10100111100,10010111100,10010011110,10111100100,10011110100,10011110010,11110100100,11110010100,11110010010,11011011110,11011110110,11110110110,10101111000,10100011110,10001011110,10111101000,10111100010,11110101000,11110100010,10111011110,10111101110,11101011110,11110101110,11010000100,11010010000,11010011100,1100011101011];
-  text=String(text==null?'':text).replace(/[^\x20-\x7E]/g,'-');
-  const codes=[104]; let sum=104;
-  for(let i=0;i<text.length;i++){ const v=text.charCodeAt(i)-32; codes.push(v); sum+=v*(i+1); }
-  codes.push(sum%103); codes.push(106);
-  const bits='0000000000'+codes.map(c=>String(BARS[c])).join('')+'0000000000';
-  let rects='', i=0;
-  while(i<bits.length){
-    if(bits[i]==='1'){ let j=i; while(j<bits.length&&bits[j]==='1') j++; rects+=`<rect x="${i}" y="0" width="${j-i}" height="50" />`; i=j; } else i++;
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bits.length} 50" preserveAspectRatio="none" style="width:100%;height:${hpx||40}px;display:block" fill="#000" shape-rendering="crispEdges">${rects}</svg>`;
-}
-
-// ===== A4: zgjedhja Fiskal / Jo fiskal =====
-function printFature(){
-  if(!currentFatureData) return;
-  const old=document.getElementById('a4-choose-modal'); if(old) old.remove();
-  const ov=document.createElement('div');
-  ov.id='a4-choose-modal';
-  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
-  ov.innerHTML=`<div style="background:#fff;color:#0f172a;border-radius:14px;padding:20px;width:100%;max-width:320px;font-family:Inter,Arial,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center">
-    <div style="font-size:16px;font-weight:800;margin-bottom:14px">🖨️ Printo A4</div>
-    <button id="a4-jofiskal" style="width:100%;padding:12px;margin-bottom:8px;border:0;background:#2563eb;color:#fff;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Jo fiskal</button>
-    <button id="a4-fiskal" style="width:100%;padding:12px;margin-bottom:8px;border:0;background:#16a34a;color:#fff;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Fiskal</button>
-    <button id="a4-cancel" style="width:100%;padding:9px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;cursor:pointer">Anulo</button>
-  </div>`;
-  document.body.appendChild(ov);
-  ov.addEventListener('click',e=>{if(e.target===ov)ov.remove();});
-  ov.querySelector('#a4-cancel').onclick=()=>ov.remove();
-  ov.querySelector('#a4-jofiskal').onclick=()=>{ov.remove();printFatureJoFiskal();};
-  ov.querySelector('#a4-fiskal').onclick=()=>{ov.remove();printFatureFiskal();};
-}
-
-// ===== A4 FISKAL: përdor të njëjtin model dhe të gjitha të dhënat e faturës =====
-function printFatureFiskal(){
-  const d=currentFatureData;
-  if(!d) return;
-  let html=buildFatureHTML(d);
-  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  // Fundi fiskal ndjek të njëjtën strukturë si RadiusPOS80:
-  // NSLF, NIVF, shënimi devPOS, barcode, QR dhe shqiponja.
-  const fiscalBlock=`<div style="display:inline-block;vertical-align:top;width:55%;padding:8px 8px 4px 0;font-size:11px;color:#111827;text-align:left">
-    <div style="font-weight:800;margin-bottom:4px">TË DHËNAT FISKALE</div>
-    ${d.nslf?`<div style="font-family:monospace;word-break:break-all">NSLF: ${esc(d.nslf)}</div>`:''}
-    ${d.nivf?`<div style="font-family:monospace;word-break:break-all">NIVF: ${esc(d.nivf)}</div>`:''}
-    ${!d.nslf&&!d.nivf?'<div>NSLF/NIVF nuk janë të disponueshme për këtë faturë.</div>':''}
-    <div style="font-size:10px;margin-top:4px">Gjeneruar nga devPOS</div>
-  </div>`;
-  const barkodBlock=`<div style="margin:6px 0 4px;text-align:center;max-width:300px">${_makeCode128SVG(d.fat,38)}<div style="font-size:9px;font-family:monospace;letter-spacing:.1em;margin-top:2px">${esc(d.fat)}</div></div></div>`;
-  html=html.replace('<!-- QR CODE NE MES -->', fiscalBlock+barkodBlock+'<!-- QR CODE NE MES -->');
-  const qrId='qr-fat-'+String(d.fat||'').replace(/[^a-z0-9]/gi,'');
-  const qr=_makeQRSVG(_qrDataStr(d),110);
-  const qrPattern=new RegExp('(<div id="'+qrId+'"[^>]*>)([\\s\\S]*?)(</div>)');
-  html=html.replace(qrPattern,`$1${qr}$3`);
-  // Shqiponja origjinale vendoset poshtë QR-së vetëm në faturën A4 fiskale.
-  html=html.replace('</div>\n      </div>\n    </div>\n  </div>', '</div>\n        <div style="text-align:center;margin:4px auto 6px">${_shqiponjaHTML(46)}</div>\n      </div>\n    </div>\n  </div>');
-  html=html.replace('style="text-align:center;padding:1rem 0 .5rem"','style="display:inline-block;vertical-align:top;width:42%;text-align:center;padding:8px 0 4px"');
-  const win=window.open('','_blank','width=860,height=1000');
-  if(!win){alert('Lejo hapjen e dritareve popup për të printuar faturën.');return;}
-  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,sans-serif;background:#f8fafc;color:#0f172a}table{width:100%;border-collapse:collapse}tr:not(:last-child) td{border-bottom:1px solid #f1f5f9}@page{margin:0;size:A4}@media print{body{background:#fff}.no-print{display:none!important}}</style>
-    </head><body><div style="max-width:720px;margin:0 auto;background:#fff;min-height:100vh;box-shadow:0 0 40px rgba(0,0,0,.08)">${html}</div>
-    <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script></body></html>`);
   win.document.close();
 }
 
@@ -1195,12 +1119,8 @@ function printPOS80Fiskal(){
     <div class="sum">Total me TVSH: ${fmt(grand)} ${cLbl}<br>Total pa TVSH: ${fmt(net)} ${cLbl}<br>Vlera e TVSH: ${fmt(vatAmt)} ${cLbl}</div>
     ${debtHtml}
     ${isPrev?'<div class="note">Vlerësim çmimi — jo faturë tatimore</div>':''}
-    <div class="fs" style="text-align:center;font-weight:bold;margin-top:5px">TË DHËNAT FISKALE</div>
-    ${fiscalHtml || '<div class="fs" style="text-align:center">NSLF/NIVF nuk janë të disponueshme për këtë faturë.</div>'}
-    <div class="note">Gjeneruar nga devPOS</div>
-    <div style="margin:4px 2mm 0"><div>${_makeCode128SVG(d.fat,38)}</div><div style="text-align:center;font-size:9px;letter-spacing:.1em">${esc(d.fat)}</div></div>
+    ${fiscalHtml}
     <div class="qr">${qrSVG}</div>
-    <div style="text-align:center;margin:4px auto 6px">${_shqiponjaHTML(46)}</div>
     <div class="foot">${esc(bizCfg.footer||'Faleminderit!')}</div>
     <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
   </body></html>`;
