@@ -1031,6 +1031,32 @@ function printFatureJoFiskal(){
   win.document.close();
 }
 
+
+// ===== SHQIPONJA (stema) — SVG i thjeshtuar; mund të zëvendësohet me bizCfg.shqiponja (imazh data URL) =====
+function _shqiponjaHTML(h){
+  h = h || 60;
+  if(typeof bizCfg!=='undefined' && bizCfg && bizCfg.shqiponja){
+    return `<img src="${bizCfg.shqiponja}" style="height:${h}px;display:block;margin:0 auto" alt="Shqiponja">`;
+  }
+  const wing = `<path d="M43 33C32 24 17 25 5 35c9-2 15 0 20 5-7 0-13 4-16 11 8-5 15-5 22-2-4 3-7 8-7 14 7-6 12-8 19-8z"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" height="${h}" style="display:block;margin:0 auto" fill="#111"><g>${wing}</g><g transform="translate(100 0) scale(-1 1)">${wing}</g><path d="M50 27c-8 3-10 15-8 26l4 12h8l4-12c2-11 0-23-8-26z"/><path d="M44 62l-5 16 11-5 11 5-5-16z"/><circle cx="39" cy="17" r="5.5"/><circle cx="61" cy="17" r="5.5"/><path d="M41 21c1 5 3 8 6 10l2-3c-3-2-5-4-6-8zM59 21c-1 5-3 8-6 10l-2-3c3-2 5-4 6-8z"/><path d="M34 15l-9 4 10 2zM66 15l9 4-10 2z"/><path d="M45 66l-3 8M55 66l3 8" stroke="#111" stroke-width="2" fill="none"/></svg>`;
+}
+
+// ===== BARKOD Code128 (B) — pa librari të jashtme =====
+function _makeCode128SVG(text, hpx){
+  const BARS=[11011001100,11001101100,11001100110,10010011000,10010001100,10001001100,10011001000,10011000100,10001100100,11001001000,11001000100,11000100100,10110011100,10011011100,10011001110,10111001100,10011101100,10011100110,11001110010,11001011100,11001001110,11011100100,11001110100,11101101110,11101001100,11100101100,11100100110,11101100100,11100110100,11100110010,11011011000,11011000110,11000110110,10100011000,10001011000,10001000110,10110001000,10001101000,10001100010,11010001000,11000101000,11000100010,10110111000,10110001110,10001101110,10111011000,10111000110,10001110110,11101110110,11010001110,11000101110,11011101000,11011100010,11011101110,11101011000,11101000110,11100010110,11101101000,11101100010,11100011010,11101111010,11001000010,11110001010,10100110000,10100001100,10010110000,10010000110,10000101100,10000100110,10110010000,10110000100,10011010000,10011000010,10000110100,10000110010,11000010010,11001010000,11110111010,11000010100,10001111010,10100111100,10010111100,10010011110,10111100100,10011110100,10011110010,11110100100,11110010100,11110010010,11011011110,11011110110,11110110110,10101111000,10100011110,10001011110,10111101000,10111100010,11110101000,11110100010,10111011110,10111101110,11101011110,11110101110,11010000100,11010010000,11010011100,1100011101011];
+  text=String(text==null?'':text).replace(/[^\x20-\x7E]/g,'-');
+  const codes=[104]; let sum=104;
+  for(let i=0;i<text.length;i++){ const v=text.charCodeAt(i)-32; codes.push(v); sum+=v*(i+1); }
+  codes.push(sum%103); codes.push(106);
+  const bits='0000000000'+codes.map(c=>String(BARS[c])).join('')+'0000000000';
+  let rects='', i=0;
+  while(i<bits.length){
+    if(bits[i]==='1'){ let j=i; while(j<bits.length&&bits[j]==='1') j++; rects+=`<rect x="${i}" y="0" width="${j-i}" height="50" />`; i=j; } else i++;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bits.length} 50" preserveAspectRatio="none" style="width:100%;height:${hpx||40}px;display:block" fill="#000" shape-rendering="crispEdges">${rects}</svg>`;
+}
+
 // ===== A4: zgjedhja Fiskal / Jo fiskal =====
 function printFature(){
   if(!currentFatureData) return;
@@ -1063,7 +1089,9 @@ function printFatureFiskal(){
     ${d.nivf?`<div style="font-family:monospace;word-break:break-all">NIVF: ${esc(d.nivf)}</div>`:''}
     ${!d.nslf&&!d.nivf?'<div>NSLF/NIVF nuk janë të disponueshme për këtë faturë.</div>':''}
   </div>`;
-  html=html.replace('<!-- QR CODE NE MES -->', fiscalBlock+'<!-- QR CODE NE MES -->');
+  const barkodBlock=`<div style="margin:0 2.5rem 1rem;text-align:center"><div style="max-width:320px;margin:0 auto">${_makeCode128SVG(d.fat,46)}</div><div style="font-size:10px;font-family:monospace;letter-spacing:.1em;margin-top:3px">${esc(d.fat)}</div></div>`;
+  html=html.replace('<!-- QR CODE NE MES -->', fiscalBlock+barkodBlock+'<!-- QR CODE NE MES -->');
+  html=`<div style="padding:18px 0 0">${_shqiponjaHTML(64)}</div>`+html;
   const qrId='qr-fat-'+String(d.fat||'').replace(/[^a-z0-9]/gi,'');
   const qr=_makeQRSVG(_qrDataStr(d),110);
   const qrPattern=new RegExp('(<div id="'+qrId+'"[^>]*>)([\\s\\S]*?)(</div>)');
@@ -1147,6 +1175,7 @@ function printPOS80Fiskal(){
     .qr{display:flex;justify-content:center;margin:6px 0}.qr svg{width:42mm;height:42mm}
     .foot{text-align:center;font-size:10px;margin:4px 0}
   </style></head><body>
+    <div style="text-align:center;margin-top:2px">${_shqiponjaHTML(46)}</div>
     <div class="title">${isPrev?'PREVENTIV':'FATURË'}</div>
     <div class="p b">${esc(bizCfg.emri||'')}</div>
     ${bizCfg.nipt?`<div class="p b">NIPT: ${esc(bizCfg.nipt)}</div>`:''}
@@ -1168,6 +1197,7 @@ function printPOS80Fiskal(){
     ${isPrev?'<div class="note">Vlerësim çmimi — jo faturë tatimore</div>':''}
     ${fiscalHtml}
     <div class="qr">${qrSVG}</div>
+    <div style="margin:4px 2mm 0"><div>${_makeCode128SVG(d.fat,38)}</div><div style="text-align:center;font-size:9px;letter-spacing:.1em">${esc(d.fat)}</div></div>
     <div class="foot">${esc(bizCfg.footer||'Faleminderit!')}</div>
     <script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>
   </body></html>`;
